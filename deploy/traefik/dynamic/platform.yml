@@ -1,0 +1,14 @@
+# The only static route: the identity provider itself.
+# Routes of the portal, the applications and all instances are served by the
+# orchestrator (Traefik's HTTP provider), including the two access checks.
+http:
+  routers:
+    authentik:
+      rule: Host(`auth.lab.localhost`)
+      entryPoints: [websecure]
+      service: authentik
+  services:
+    authentik:
+      loadBalancer:
+        servers:
+          - url: http://authentik-server:9000

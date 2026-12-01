@@ -1,0 +1,6 @@
+.env
+/tenant-orchestrator
+__pycache__/
+
+# Windows metadata created when copying through \\wsl.localhost
+*:Zone.Identifier

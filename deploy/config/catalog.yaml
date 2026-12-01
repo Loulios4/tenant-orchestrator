@@ -1,0 +1,37 @@
+# Catalog of applications offered by the platform (maintained by the administrator).
+#
+# personal / group   who may own an instance (a user, a group, or both)
+# image, command     the container of the application (one per instance)
+# port               where the application listens inside its container
+# data               directory kept in a volume: the tenant's data
+# memory_mb          memory limit
+#
+# Environment values may use ${INSTANCE_URL}.
+
+apps:
+  whoami:
+    name: Whoami
+    description: Shows the request the application receives. Handy for seeing the platform at work.
+    personal: true
+    group: true
+    image: traefik/whoami:latest
+    port: 80
+    memory_mb: 64
+
+  notes:
+    name: Notes
+    description: Markdown notebook (SilverBullet). Every owner gets a separate notebook.
+    personal: true
+    group: true
+    image: ghcr.io/silverbulletmd/silverbullet:latest
+    port: 3000
+    data: /space
+    memory_mb: 512
+
+  broken:
+    name: Broken (demo)
+    description: Exits immediately. Shows how a failed start is reported.
+    personal: true
+    image: busybox:stable
+    command: ["sh", "-c", "echo 'fatal: cannot read configuration'; exit 1"]
+    port: 80

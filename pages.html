@@ -1,0 +1,48 @@
+{{define "head"}}<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{{if .Refresh}}<meta http-equiv="refresh" content="2">{{end}}
+<title>Applications</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; color: #222; }
+  table { border-collapse: collapse; width: 100%; } td, th { text-align: left; padding: .5rem .4rem; border-bottom: 1px solid #eee; vertical-align: top; }
+  .muted { color: #777; font-size: .9rem; }
+  .badge { padding: .1rem .5rem; border-radius: 1rem; font-size: .8rem; background: #eee; }
+  .running { background: #d4f5dc; } .failed { background: #fbd5d5; }
+  form { display: inline; } button { cursor: pointer; }
+  pre { white-space: pre-wrap; background: #f6f6f6; padding: .6rem; }
+</style></head><body>{{end}}
+
+{{define "message"}}{{template "head" .}}
+<h2>{{.Title}}</h2>
+{{if .Detail}}<pre>{{.Detail}}</pre>{{end}}
+{{if .Refresh}}<p class="muted">This page reloads by itself.</p>{{end}}
+<p><a href="{{.PortalURL}}">Back to the portal</a></p>
+</body></html>{{end}}
+
+{{define "portal"}}{{template "head" .}}
+<h1>Applications</h1>
+<p class="muted">Signed in as {{.User.Username}}{{range .User.Groups}} · {{.Name}}{{end}}</p>
+<table>
+  <tr><th>Application</th><th>For</th><th>Status</th><th></th></tr>
+  {{range .Rows}}
+  <tr>
+    <td><strong>{{.App.Name}}</strong><br><span class="muted">{{.App.Description}}</span></td>
+    <td>{{.Label}}</td>
+    <td>{{with .Instance}}<span class="badge {{.Status}}">{{.Status}}</span>{{if .Detail}}<pre>{{.Detail}}</pre>{{end}}{{else}}<span class="muted">not created</span>{{end}}</td>
+    <td>
+      <form method="post" action="/open">
+        <input type="hidden" name="app" value="{{.App.Slug}}">
+        <input type="hidden" name="kind" value="{{.Owner.Kind}}">
+        <input type="hidden" name="owner" value="{{.Owner.ID}}">
+        <button>Open</button>
+      </form>
+      {{if .CanDelete}}
+      <form method="post" action="/instances/{{.Instance.ID}}/delete" onsubmit="return confirm('Delete the instance and all its data?')"><button>Delete</button></form>
+      {{end}}
+      {{if .URL}}<br><a class="muted" href="{{.URL}}">{{.URL}}</a>{{end}}
+    </td>
+  </tr>
+  {{end}}
+</table>
+</body></html>{{end}}

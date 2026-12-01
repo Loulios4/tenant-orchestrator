@@ -1,0 +1,150 @@
+# Complete local platform: Traefik + Authentik + the orchestrator.
+# Listens on ports 80 and 443. See ../README.md for how to start it.
+name: tenant-orchestrator
+
+services:
+  # ---------------------------------------------------------------- Traefik
+  traefik:
+    image: traefik:v3.6
+    # A fixed name: the orchestrator attaches this container to the network
+    # of every running instance (TRAEFIK_CONTAINER below).
+    container_name: tenant-traefik
+    restart: unless-stopped
+    command:
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --entrypoints.websecure.address=:443
+      - --entrypoints.websecure.http.tls=true
+      # Platform services (Authentik) are described in files.
+      - --providers.file.directory=/dynamic
+      # Everything about applications and instances comes from the orchestrator.
+      - --providers.http.endpoint=http://orchestrator:8081/traefik
+      - --providers.http.pollInterval=2s
+      - --log.level=INFO
+      - --accesslog=true
+    ports:
+      - "127.0.0.1:80:80"
+      - "127.0.0.1:443:443"
+    volumes:
+      - ./traefik/dynamic:/dynamic:ro
+    networks:
+      - edge
+      - control
+
+  # -------------------------------------------------------------- Authentik
+  authentik-db:
+    image: docker.io/library/postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: authentik
+      POSTGRES_USER: authentik
+      POSTGRES_PASSWORD: ${AUTHENTIK_PG_PASS:?run scripts/init-env.sh}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d authentik -U authentik"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - authentik-db:/var/lib/postgresql/data
+    networks:
+      - authentik
+
+  authentik-server:
+    image: ghcr.io/goauthentik/server:2026.8.5
+    restart: unless-stopped
+    command: server
+    depends_on:
+      authentik-db:
+        condition: service_healthy
+    environment: &authentik-env
+      AUTHENTIK_POSTGRESQL__HOST: authentik-db
+      AUTHENTIK_POSTGRESQL__NAME: authentik
+      AUTHENTIK_POSTGRESQL__USER: authentik
+      AUTHENTIK_POSTGRESQL__PASSWORD: ${AUTHENTIK_PG_PASS}
+      AUTHENTIK_SECRET_KEY: ${AUTHENTIK_SECRET_KEY}
+      AUTHENTIK_BOOTSTRAP_PASSWORD: ${AUTHENTIK_BOOTSTRAP_PASSWORD}
+      AUTHENTIK_BOOTSTRAP_TOKEN: ${AUTHENTIK_BOOTSTRAP_TOKEN}
+      AUTHENTIK_BOOTSTRAP_EMAIL: admin@${DOMAIN}
+      AUTHENTIK_DISABLE_UPDATE_CHECK: "true"
+      AUTHENTIK_ERROR_REPORTING__ENABLED: "false"
+      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD}
+    shm_size: 512mb
+    volumes:
+      - authentik-data:/data
+      - ./authentik/blueprints:/blueprints/custom:ro
+    networks:
+      - authentik
+      - edge
+
+  authentik-worker:
+    image: ghcr.io/goauthentik/server:2026.8.5
+    restart: unless-stopped
+    command: worker
+    depends_on:
+      authentik-db:
+        condition: service_healthy
+    environment: *authentik-env
+    shm_size: 512mb
+    volumes:
+      - authentik-data:/data
+      - ./authentik/blueprints:/blueprints/custom:ro
+    networks:
+      - authentik
+
+  # ----------------------------------------------------------- Orchestrator
+  orchestrator-db:
+    image: docker.io/library/postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: orchestrator
+      POSTGRES_USER: orchestrator
+      POSTGRES_PASSWORD: ${ORCHESTRATOR_PG_PASS:?run scripts/init-env.sh}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d orchestrator -U orchestrator"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - orchestrator-db:/var/lib/postgresql/data
+    networks:
+      - state
+
+  orchestrator:
+    build: ..
+    image: tenant-orchestrator:dev
+    restart: unless-stopped
+    depends_on:
+      orchestrator-db:
+        condition: service_healthy
+    environment:
+      DOMAIN: ${DOMAIN}
+      DATABASE_URL: postgres://orchestrator:${ORCHESTRATOR_PG_PASS}@orchestrator-db:5432/orchestrator
+      TRAEFIK_CONTAINER: tenant-traefik
+    volumes:
+      # The Docker socket gives full control over the host's containers.
+      # This is the reason only the administrator may edit the catalog.
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./config:/etc/orchestrator:ro
+    networks:
+      # "control" contains Traefik and the orchestrator and nothing else:
+      # the identity headers are trusted because only Traefik can send them.
+      - control
+      - state
+
+networks:
+  # Fixed small subnets, so the platform starts even when Docker's default
+  # address pools are used up by other projects on the same machine.
+  edge:      # Traefik <-> Authentik
+    ipam: {config: [{subnet: 10.212.0.0/28}]}
+  control:   # Traefik <-> orchestrator
+    ipam: {config: [{subnet: 10.212.0.16/28}]}
+  state:     # orchestrator <-> its database
+    ipam: {config: [{subnet: 10.212.0.32/28}]}
+  authentik: # Authentik <-> its database
+    ipam: {config: [{subnet: 10.212.0.48/28}]}
+
+volumes:
+  authentik-db:
+  authentik-data:
+  orchestrator-db:
