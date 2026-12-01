@@ -163,6 +163,36 @@ func (d *Docker) logTail(ctx context.Context, id string) string {
 	return ": " + strings.TrimSpace(out.String())
 }
 
+// Serving reports whether the application is running and Traefik can reach
+// it. Both can be lost without the orchestrator taking part: a host restart
+// stops the container, and recreating Traefik drops its attachments to the
+// instance networks.
+func (d *Docker) Serving(ctx context.Context, name string) (bool, error) {
+	c, err := d.cli.ContainerInspect(ctx, ContainerName(name), client.ContainerInspectOptions{})
+	if cerrdefs.IsNotFound(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if !c.Container.State.Running {
+		return false, nil
+	}
+	n, err := d.cli.NetworkInspect(ctx, networkName(name), client.NetworkInspectOptions{})
+	if cerrdefs.IsNotFound(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	for _, endpoint := range n.Network.Containers {
+		if endpoint.Name == d.proxy {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 // ensureNetwork creates the instance network if needed and attaches Traefik.
 func (d *Docker) ensureNetwork(ctx context.Context, name string) error {
 	d.netMu.Lock()

@@ -18,7 +18,8 @@ up: ## Start the platform locally (Traefik, Authentik, PostgreSQL, orchestrator)
 blueprint: ## Load users, groups and the proxy provider into Authentik (once)
 	cd deploy && docker compose exec -T authentik-worker ak apply_blueprint /blueprints/custom/platform.yaml
 
-down: ## Stop the platform (data is kept)
+down: ## Stop the instances and the platform (data is kept; Open starts an instance again)
+	docker ps -q --filter label=orchestrator.instance | xargs -r docker stop
 	cd deploy && docker compose down
 
 logs: ## Follow the orchestrator's log

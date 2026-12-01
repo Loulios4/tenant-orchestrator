@@ -12,7 +12,9 @@ import (
 // for Docker: it records what should happen in the database, the work runs
 // in a background goroutine, and the user meanwhile sees a waiting page.
 // Work is done when it is asked for, plus one pass at start-up for work
-// that a shutdown interrupted.
+// that a shutdown interrupted. An instance runs only after it was opened:
+// one that is found not running at start-up is stopped and waits for the
+// next Open.
 
 // Manager owns the lifecycle of all instances.
 type Manager struct {
@@ -47,9 +49,10 @@ func (m *Manager) Open(ctx context.Context, app App, owner Owner) (Instance, err
 		m.background(func() { m.start(inst) })
 		return inst, nil
 	}
-	// Opening from the portal is an explicit wish, so it also retries a
-	// failed instance. Only the request that changes the status starts it.
-	if changed, err := m.store.MoveStatus(ctx, inst.ID, StatusStarting, StatusFailed); err != nil {
+	// Opening from the portal is an explicit wish, so it also starts a
+	// stopped instance and retries a failed one. Only the request that
+	// changes the status starts it.
+	if changed, err := m.store.MoveStatus(ctx, inst.ID, StatusStarting, StatusStopped, StatusFailed); err != nil {
 		return inst, err
 	} else if changed {
 		m.background(func() { m.start(inst) })
@@ -59,16 +62,18 @@ func (m *Manager) Open(ctx context.Context, app App, owner Owner) (Instance, err
 
 // Delete removes an instance together with its data, in the background.
 func (m *Manager) Delete(ctx context.Context, inst Instance) error {
-	changed, err := m.store.MoveStatus(ctx, inst.ID, StatusDeleting, StatusRunning, StatusFailed)
+	changed, err := m.store.MoveStatus(ctx, inst.ID, StatusDeleting, StatusRunning, StatusStopped, StatusFailed)
 	if changed {
 		m.background(func() { m.remove(inst) })
 	}
 	return err
 }
 
-// Resume runs once at start-up and finishes work that the last shutdown
-// interrupted. Running instances are left alone: their containers do not
-// depend on the orchestrator.
+// Resume runs once at start-up, before any request is served. It finishes
+// work that the last shutdown interrupted and stops every running instance
+// that Traefik can no longer reach, for example after "make down" or a host
+// restart. Instances that still serve are left alone: their containers do
+// not depend on the orchestrator.
 func (m *Manager) Resume(ctx context.Context) error {
 	instances, err := m.store.Instances(ctx)
 	if err != nil {
@@ -80,6 +85,24 @@ func (m *Manager) Resume(ctx context.Context) error {
 			m.background(func() { m.start(inst) })
 		case StatusDeleting:
 			m.background(func() { m.remove(inst) })
+		case StatusRunning:
+			serving, err := m.docker.Serving(ctx, inst.Name)
+			if err != nil {
+				m.log.Warn("cannot check instance", "instance", inst.Name, "error", err)
+				continue
+			}
+			if serving {
+				continue
+			}
+			// Remove what is left of it, keep the data. The next Open starts
+			// it the same way as the first one.
+			if err := m.docker.Down(ctx, inst.Name, false); err != nil {
+				m.log.Warn("cannot clean up instance", "instance", inst.Name, "error", err)
+			}
+			if err := m.store.SetStatus(ctx, inst.ID, StatusStopped, ""); err != nil {
+				return err
+			}
+			m.log.Info("instance not running, marked as stopped", "instance", inst.Name)
 		}
 	}
 	return nil

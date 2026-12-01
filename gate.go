@@ -92,6 +92,8 @@ func (g *Gate) decide(r *http.Request) Decision {
 		return Decision{Status: http.StatusServiceUnavailable, Title: "Starting your application…", Wait: true}
 	case StatusFailed:
 		return Decision{Status: http.StatusServiceUnavailable, Title: "The application could not start. Try again from the portal.", Detail: inst.Detail}
+	case StatusStopped:
+		return Decision{Status: http.StatusServiceUnavailable, Title: "The application is stopped. Open it from the portal to start it."}
 	default: // being deleted
 		return Decision{Status: http.StatusNotFound, Title: "There is no application at this address."}
 	}

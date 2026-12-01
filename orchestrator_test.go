@@ -71,7 +71,9 @@ func TestGateDecisions(t *testing.T) {
 	running.Status = StatusRunning
 	starting.Name, starting.Status = "new-alice", StatusStarting
 	broken.Name, broken.Status = "broken-alice", StatusFailed
-	store := fakeStore{running.Name: running, starting.Name: starting, broken.Name: broken}
+	stopped := alices
+	stopped.Name, stopped.Status = "stopped-alice", StatusStopped
+	store := fakeStore{running.Name: running, starting.Name: starting, broken.Name: broken, stopped.Name: stopped}
 
 	tests := []struct {
 		name   string
@@ -87,6 +89,8 @@ func TestGateDecisions(t *testing.T) {
 		{"owner, running", &alice, "notes-alice.lab.localhost", 200},
 		{"owner, starting: waiting page", &alice, "new-alice.lab.localhost", 503},
 		{"owner, failed: reason shown", &alice, "broken-alice.lab.localhost", 503},
+		{"owner, stopped: start it from the portal", &alice, "stopped-alice.lab.localhost", 503},
+		{"stranger learns nothing, even while stopped", &bob, "stopped-alice.lab.localhost", 403},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

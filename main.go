@@ -118,7 +118,7 @@ func run(log *slog.Logger) error {
 	defer docker.Close()
 
 	manager := &Manager{cfg: cfg, store: store, docker: docker, catalog: catalog, log: log, ctx: ctx}
-	// Finish starts that were interrupted by the last shutdown.
+	// Finish interrupted work; mark instances that no longer run as stopped.
 	if err := manager.Resume(ctx); err != nil {
 		return err
 	}

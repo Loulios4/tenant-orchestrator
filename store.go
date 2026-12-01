@@ -23,6 +23,7 @@ const (
 	StatusStarting = "starting" // its container is being created
 	StatusRunning  = "running"  // its container runs
 	StatusFailed   = "failed"   // the start failed; Detail says why
+	StatusStopped  = "stopped"  // container and network removed, data kept; Open starts it
 	StatusDeleting = "deleting" // container, network and data are being removed
 )
 

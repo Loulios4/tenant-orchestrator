@@ -28,7 +28,9 @@ instance of a containerised application, created on demand. It runs behind
   a volume for its data.
 - A start that fails ends as `failed` with the end of the application's log.
 - After a restart the orchestrator finishes starts and deletions it had
-  begun. Running instances do not depend on it.
+  begun. Instances that no longer run (after `make down` or a host restart)
+  are marked `stopped`, keep their data and start again on the next Open in
+  the portal. Instances that still run do not depend on the orchestrator.
 - Sign out from the portal ends both the proxy session and the Authentik
   session, so another user can sign in.
 
@@ -50,5 +52,5 @@ with random secrets. alice and carol are in the group family, bob in friends.
 make test        # unit tests: access rules, gate decisions, routes, catalog, subnets
 make test-e2e    # main user scenarios, checked against the running platform
 make logs        # follow the orchestrator's log
-make down        # stop everything, keep data
+make down        # stop the instances and the platform, keep data
 ```
