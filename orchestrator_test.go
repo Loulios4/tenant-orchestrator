@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -176,5 +177,16 @@ func TestFreeSubnet(t *testing.T) {
 	next, err := freeSubnet(used)
 	if err != nil || first.String() != "10.210.0.0/28" || next.String() != "10.210.0.32/28" {
 		t.Errorf("first = %s, next = %s, err = %v", first, next, err)
+	}
+}
+
+// The portal page links to Authentik's sign-out address.
+func TestPortalHasSignOut(t *testing.T) {
+	cfg := Config{Domain: "lab.localhost", AuthHost: "auth"}
+	rec := httptest.NewRecorder()
+	renderPage(rec, 200, "portal", map[string]any{"User": alice, "SignOutURL": cfg.SignOutURL()})
+	want := `href="https://auth.lab.localhost/outpost.goauthentik.io/sign_out"`
+	if !strings.Contains(rec.Body.String(), want) {
+		t.Errorf("portal page has no sign-out link %s", want)
 	}
 }

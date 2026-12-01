@@ -22,7 +22,8 @@
 
 {{define "portal"}}{{template "head" .}}
 <h1>Applications</h1>
-<p class="muted">Signed in as {{.User.Username}}{{range .User.Groups}} · {{.Name}}{{end}}</p>
+<p class="muted">Signed in as {{.User.Username}}{{range .User.Groups}} · {{.Name}}{{end}}
+  · <a href="{{.SignOutURL}}">Sign out</a></p>
 <table>
   <tr><th>Application</th><th>For</th><th>Status</th><th></th></tr>
   {{range .Rows}}

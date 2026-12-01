@@ -32,6 +32,7 @@ import (
 type Config struct {
 	Domain      string // instances get <name>.<Domain>
 	PortalHost  string // first label of the portal's host name
+	AuthHost    string // first label of Authentik's host name
 	DatabaseURL string
 	CatalogPath string
 
@@ -47,6 +48,7 @@ func loadConfig() (Config, error) {
 	c := Config{
 		Domain:              os.Getenv("DOMAIN"),
 		PortalHost:          env("PORTAL_HOST", "apps"),
+		AuthHost:            env("AUTH_HOST", "auth"),
 		DatabaseURL:         os.Getenv("DATABASE_URL"),
 		CatalogPath:         env("CATALOG_PATH", "/etc/orchestrator/catalog.yaml"),
 		ExternalURL:         env("EXTERNAL_URL", "http://orchestrator:8080"),
@@ -65,6 +67,13 @@ func (c Config) InstanceHost(name string) string { return name + "." + c.Domain 
 
 // PortalURL is the address of the portal.
 func (c Config) PortalURL() string { return "https://" + c.PortalHost + "." + c.Domain + "/" }
+
+// SignOutURL ends the session with Authentik's proxy. Authentik then runs
+// the provider's invalidation flow, which also signs the user out of
+// Authentik itself, so the next visit asks for a password again.
+func (c Config) SignOutURL() string {
+	return "https://" + c.AuthHost + "." + c.Domain + "/outpost.goauthentik.io/sign_out"
+}
 
 func env(key, fallback string) string {
 	if v := os.Getenv(key); v != "" {
@@ -92,7 +101,7 @@ func run(log *slog.Logger) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	catalog, err := LoadCatalog(cfg.CatalogPath, cfg.PortalHost, "auth")
+	catalog, err := LoadCatalog(cfg.CatalogPath, cfg.PortalHost, cfg.AuthHost)
 	if err != nil {
 		return err
 	}

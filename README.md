@@ -29,6 +29,8 @@ instance of a containerised application, created on demand. It runs behind
 - A start that fails ends as `failed` with the end of the application's log.
 - After a restart the orchestrator finishes starts and deletions it had
   begun. Running instances do not depend on it.
+- Sign out from the portal ends both the proxy session and the Authentik
+  session, so another user can sign in.
 
 ## Run
 

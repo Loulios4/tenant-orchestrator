@@ -23,7 +23,11 @@ apps:
     description: Markdown notebook (SilverBullet). Every owner gets a separate notebook.
     personal: true
     group: true
-    image: ghcr.io/silverbulletmd/silverbullet:latest
+    # Pinned: newer versions (2.12) ask for their own account on first
+    # start, while sign-in here is Authentik's job.
+    image: ghcr.io/silverbulletmd/silverbullet:2.3.0
+    env:
+      SB_SHELL_BACKEND: "off"   # no shell commands from the notebook
     port: 3000
     data: /space
     memory_mb: 512

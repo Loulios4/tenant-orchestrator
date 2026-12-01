@@ -102,7 +102,9 @@ func (p *Portal) home(w http.ResponseWriter, r *http.Request, u User) {
 			rows = append(rows, rw)
 		}
 	}
-	renderPage(w, http.StatusOK, "portal", map[string]any{"User": u, "Rows": rows, "Refresh": refresh})
+	renderPage(w, http.StatusOK, "portal", map[string]any{
+		"User": u, "Rows": rows, "Refresh": refresh, "SignOutURL": p.Config.SignOutURL(),
+	})
 }
 
 // open creates the instance if needed, then sends the user to its address.
