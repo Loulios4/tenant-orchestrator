@@ -32,7 +32,7 @@ instance of a containerised application, created on demand. It runs behind
   are marked `stopped`, keep their data and start again on the next Open in
   the portal. Instances that still run do not depend on the orchestrator.
 - Sign out from the portal ends both the proxy session and the Authentik
-  session, so another user can sign in.
+  session and returns to the portal's sign-in, so another user can sign in.
 
 ## Run
 

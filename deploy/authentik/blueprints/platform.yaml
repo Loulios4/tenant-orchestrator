@@ -61,6 +61,34 @@ entries:
             }
         }
 
+  # Signing out: end the Authentik session, then go back to the portal.
+  # The portal asks for sign-in, and after it the user lands in the portal
+  # (with the stock flow they landed in Authentik's own user interface).
+  - model: authentik_stages_redirect.redirectstage
+    id: stage-to-portal
+    identifiers: {name: orchestrator-back-to-portal}
+    attrs:
+      mode: static
+      target_static: https://apps.lab.localhost/
+      keep_context: false
+  - model: authentik_flows.flow
+    id: flow-sign-out
+    identifiers: {slug: orchestrator-sign-out}
+    attrs:
+      name: Sign out
+      title: Sign out
+      designation: invalidation
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf flow-sign-out
+      stage: !Find [authentik_stages_user_logout.userlogoutstage, [name, default-invalidation-logout]]
+    attrs: {order: 10}
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf flow-sign-out
+      stage: !KeyOf stage-to-portal
+    attrs: {order: 20}
+
   - model: authentik_providers_proxy.proxyprovider
     id: provider
     identifiers: {name: orchestrator-domain}
@@ -71,7 +99,7 @@ entries:
       authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
       # Signing out of the provider also ends the Authentik session; with the
       # default provider flow the user would be signed in again at once.
-      invalidation_flow: !Find [authentik_flows.flow, [slug, default-invalidation-flow]]
+      invalidation_flow: !KeyOf flow-sign-out
       property_mappings:
         - !KeyOf scope-proxy
         - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-openid]]

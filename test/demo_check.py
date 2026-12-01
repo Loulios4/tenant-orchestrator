@@ -151,14 +151,16 @@ check("orch-whoami-alice" not in docker_names("network", "ls", "--format", "{{.N
 r = alice.request(url)
 check(r.status == 404, f"its address answers 404 (HTTP {r.status})")
 
-print("8. alice signs out: the portal asks for sign-in again")
+print("8. alice signs out: the portal asks for sign-in again, then carol lands in the portal")
 sign_out = f"https://auth.{DOMAIN}/outpost.goauthentik.io/sign_out"
 check(f'href="{sign_out}"' in alice.request(PORTAL).body, "the portal shows a Sign out link")
 r = alice.follow(sign_out)
-if "/if/flow/" in r.url:
-    alice._run_flow(r.url, {})  # what the browser does on the sign-out page
+back = alice._run_flow(r.url, {}) if "/if/flow/" in r.url else r.url  # what the browser does
+check(back == PORTAL, f"the sign-out flow leads back to the portal ({back})")
 r = alice.follow(PORTAL)
 check("/if/flow/default-authentication-flow/" in r.url, "after signing out the portal shows the sign-in form")
+r = alice.open_as(PORTAL, "carol", ENV["DEMO_USER_PASSWORD"])
+check(r.url == PORTAL and "Signed in as carol" in r.body, f"carol signs in and lands in the portal ({r.url})")
 
 print()
 print("FAILED: " + "; ".join(failures) if failures else "All checks passed.")
